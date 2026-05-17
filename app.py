@@ -7,92 +7,64 @@ from BuscaP import buscaP
 app = Flask(__name__)
 CORS(app)
 
-# =========================
-# MAPA PADRÃO
-# =========================
-
-MAPA_ORIGINAL = [
-    [0,0,0,0,9,0,0,0,0,0],
-    [0,9,0,9,0,0,9,0,9,0],
-    [0,9,0,0,0,9,0,0,0,0],
-    [0,0,9,0,9,0,0,9,0,0],
-    [9,0,0,0,0,0,9,0,0,9],
-    [0,0,9,0,0,9,0,0,0,0],
-    [0,9,0,0,9,0,0,0,9,0],
-    [0,0,0,9,0,0,9,0,0,0],
-    [9,0,0,0,0,9,0,0,9,0],
-    [0,0,9,0,0,0,9,0,0,0],
-]
-
-# =========================
-# ROTA TESTE
-# =========================
+busca_np = buscaNP()
+busca_p = buscaP()
 
 @app.route("/")
 def home():
     return jsonify({
-        "status": "online",
-        "mensagem": "API Busca de Algoritmos funcionando"
+        "mensagem": "API Busca de Algoritmos funcionando",
+        "status": "online"
     })
 
-# =========================
-# EXECUTAR BUSCA
-# =========================
-
-@app.route("/buscar", methods=["POST"])
+@app.route("/busca", methods=["POST"])
 def buscar():
 
-    dados = request.get_json()
+    dados = request.json
 
     metodo = dados.get("metodo")
     inicio = dados.get("inicio")
     fim = dados.get("fim")
     mapa = dados.get("mapa")
-    limite = dados.get("limite", 15)
+    limite = dados.get("limite", 10)
 
     nx = len(mapa)
     ny = len(mapa[0])
-
-    sol_np = buscaNP()
-    sol_p = buscaP()
 
     caminho = None
     custo = None
 
     try:
 
-        # =========================
         # BUSCAS NÃO INFORMADAS
-        # =========================
+        if metodo == "amplitude":
+            caminho = busca_np.amplitude_grid(inicio, fim, nx, ny, mapa)
 
-        if metodo == "Amplitude":
-            caminho = sol_np.amplitude_grid(inicio, fim, nx, ny, mapa)
+        elif metodo == "profundidade":
+            caminho = busca_np.profundidade_grid(inicio, fim, nx, ny, mapa)
 
-        elif metodo == "Profundidade":
-            caminho = sol_np.profundidade_grid(inicio, fim, nx, ny, mapa)
-
-        elif metodo == "Prof. Limitada":
-            caminho = sol_np.prof_limitada_grid(
+        elif metodo == "prof_limitada":
+            caminho = busca_np.prof_limitada_grid(
                 inicio,
                 fim,
                 nx,
                 ny,
                 mapa,
-                limite
+                int(limite)
             )
 
-        elif metodo == "Aprof. Iterativo":
-            caminho = sol_np.aprof_iterativo_grid(
+        elif metodo == "aprof_iterativo":
+            caminho = busca_np.aprof_iterativo_grid(
                 inicio,
                 fim,
                 nx,
                 ny,
                 mapa,
-                limite
+                int(limite)
             )
 
-        elif metodo == "Bidirecional":
-            caminho = sol_np.bidirecional_grid(
+        elif metodo == "bidirecional":
+            caminho = busca_np.bidirecional_grid(
                 inicio,
                 fim,
                 nx,
@@ -100,110 +72,69 @@ def buscar():
                 mapa
             )
 
-        # =========================
         # BUSCAS INFORMADAS
-        # =========================
-
-        elif metodo == "Custo Uniforme":
-
-            resultado = sol_p.custo_uniforme_grid(
+        elif metodo == "custo_uniforme":
+            caminho, custo = busca_p.custo_uniforme_grid(
                 inicio,
-                tuple(fim),
+                fim,
                 mapa,
                 nx,
                 ny
             )
 
-            if resultado:
-                caminho, custo = resultado
-                caminho.reverse()
-
-        elif metodo == "Greedy":
-
-            resultado = sol_p.greedy_grid(
+        elif metodo == "greedy":
+            caminho, custo = busca_p.greedy_grid(
                 inicio,
-                tuple(fim),
+                fim,
                 mapa,
                 nx,
                 ny
             )
 
-            if resultado:
-                caminho, custo = resultado
-                caminho.reverse()
-
-        elif metodo == "A*":
-
-            resultado = sol_p.a_estrela_grid(
+        elif metodo == "a_estrela":
+            caminho, custo = busca_p.a_estrela_grid(
                 inicio,
-                tuple(fim),
+                fim,
                 mapa,
                 nx,
                 ny
             )
 
-            if resultado:
-                caminho, custo = resultado
-                caminho.reverse()
-
-        elif metodo == "AIA*":
-
-            resultado = sol_p.aia_estrela_grid(
+        elif metodo == "aia_estrela":
+            caminho, custo = busca_p.aia_estrela_grid(
                 inicio,
-                tuple(fim),
+                fim,
                 mapa,
                 nx,
                 ny
             )
-
-            if resultado:
-                caminho, custo = resultado
-                caminho.reverse()
-
-        # =========================
-        # CUSTO PADRÃO
-        # =========================
-
-        if caminho and custo is None:
-            custo = len(caminho) - 1
-
-        # =========================
-        # SUCESSO
-        # =========================
 
         if caminho:
 
             caminho_convertido = []
 
             for p in caminho:
-                caminho_convertido.append([p[0], p[1]])
+                caminho_convertido.append(list(p))
 
             return jsonify({
-                "sucesso": True,
+                "success": True,
                 "caminho": caminho_convertido,
-                "custo": custo,
-                "passos": len(caminho_convertido) - 1
+                "custo": custo
             })
 
-        # =========================
-        # FALHA
-        # =========================
-
-        return jsonify({
-            "sucesso": False,
-            "mensagem": "Nenhum caminho encontrado."
-        })
+        else:
+            return jsonify({
+                "success": False,
+                "mensagem": "Nenhum caminho encontrado"
+            })
 
     except Exception as e:
 
         return jsonify({
-            "sucesso": False,
+            "success": False,
             "erro": str(e)
-        })
+        }), 500
 
-# =========================
-# EXECUTAR SERVIDOR
-# =========================
 
 if __name__ == "__main__":
     app.run(debug=True)
